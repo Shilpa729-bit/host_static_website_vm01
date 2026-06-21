@@ -1,0 +1,43 @@
+
+stages:
+  - deploy
+
+deploy_to_vm01:
+  stage: deploy
+
+  image: ubuntu:24.04
+
+  before_script:
+    - apt-get update
+    - apt-get install -y openssh-client
+
+    - mkdir -p ~/.ssh
+
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+
+    - chmod 600 ~/.ssh/id_ed25519
+    - echo "VM01_USER=$VM01_USER"
+    - echo "VM01_HOST=$VM01_HOST"
+
+    - ssh-keyscan -H $VM01_HOST >> ~/.ssh/known_hosts
+
+
+  script:
+    - |
+
+      ls -l ~/.ssh
+      ssh -v -i ~/.ssh/id_ed25519 root@$VM01_HOST hostname
+      ssh $VM01_USER@$VM01_HOST "
+      sudo apt-get update &&
+      sudo apt-get install -y apache2 &&
+      sudo systemctl enable apache2 &&
+      sudo systemctl start apache2
+      "
+
+    - scp index.html $VM01_USER@$VM01_HOST:/tmp/index.html
+
+    - |
+      ssh $VM01_USER@$VM01_HOST "
+      sudo cp /tmp/index.html /var/www/html/index.html &&
+      sudo systemctl restart apache2
+      "
